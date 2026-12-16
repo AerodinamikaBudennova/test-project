@@ -1,0 +1,6 @@
+fastapi
+httpx
+pydantic>=2
+uvicorn
+pydantic-settings>=2
+prometheus-client>=0.20

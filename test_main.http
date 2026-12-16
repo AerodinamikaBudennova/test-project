@@ -1,0 +1,21 @@
+POST http://127.0.0.1:8000/process
+Content-Type: application/json
+X-Correlation-ID: {{$uuid}}
+
+{
+  "message": "Solve the equation 2x + 5 = 15."
+}
+
+> {%
+    client.global.clear("request_id");
+    client.global.set("correlation_id", response.headers.valueOf("X-Correlation-ID"));
+    if (response.status === 200 || response.status === 202) {
+        const id = response.status === 202 ? response.body.request_id : response.body.metadata.request_id;
+        client.global.set("request_id", id);
+    }
+%}
+
+### Check progress or retrieve the saved result
+GET http://127.0.0.1:8000/requests/{{request_id}}
+Accept: application/json
+X-Correlation-ID: {{correlation_id}}

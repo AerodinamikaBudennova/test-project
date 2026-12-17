@@ -183,5 +183,5 @@ I used OpenAI Codex in PyCharm to generate schemas, refactor the FastAPI service
 | Identifying potential issues and deciding how to address them | 1 hour |
 | Developing the application | 5 hours |
 | Recording the demo video | 1 hour |
-| Writing the README | 1.5 hours |
-| **Total** | **8.5 hours** |
+| Writing the README | 2 hours |
+| **Total** | **9 hours** |

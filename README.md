@@ -5,9 +5,15 @@ I used AI for diagrams, tabel generation and sentences beautify.
 
 [System description](#system-description) · [API](#api) · [Handled failure scenarios](#handled-failure-scenarios) · [Deliberately excluded scenarios](#deliberately-excluded-scenarios) · [Observability](#3-observability) · [Structured logs](#structured-logs) · [Examples](examples/README.md)
 
+## Start the application
+
+1. From the project root, run `python -m pip install -r requirements.txt`.
+2. Set `MOCK_LLM=true` in `.env` for an offline demo, then run `python -m uvicorn main:app --reload`.
+3. Run the request in [test_main.http](test_main.http) against `http://127.0.0.1:8000/process`.
+
 ## Offline demo
 
-Set `MOCK_LLM=true` in `.env` and restart the server. Every valid request gets the same sample hint without an API key or an OpenAI call. The app still validates responses, saves jobs and supports polling. Mock mode uses `hintwise.mock.sqlite3` unless you explicitly set `DATABASE_PATH`.
+Set `MOCK_LLM=true` in `.env` and restart the server. Every valid request gets the same sample hint without an API key or an OpenAI call. The app still validates responses, saves jobs and supports polling. Both modes use the same SQLite database (`hintwise.sqlite3` by default). Set `DATABASE_PATH` to choose another file.
 
 Set `MOCK_LLM=false` and restart to use the configured OpenAI model again.
 

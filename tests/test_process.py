@@ -122,5 +122,5 @@ def test_offline_demo(tmp_path, monkeypatch):
         assert body["result"]["hint"]
         saved = client.get("/requests/" + body["metadata"]["request_id"])
         assert saved.json() == {**body, "status": "completed"}
-    assert (tmp_path / "hintwise.mock.sqlite3").exists()
-    assert not (tmp_path / "hintwise.sqlite3").exists()
+    assert not (tmp_path / "hintwise.mock.sqlite3").exists()
+    assert (tmp_path / "hintwise.sqlite3").exists()

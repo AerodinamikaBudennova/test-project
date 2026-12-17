@@ -21,10 +21,9 @@ from app.services import HintService
 @contextmanager
 def application_resources(app: FastAPI) -> Iterator[None]:
     settings = Settings()
-    database_path = settings.database_path
-    if settings.mock_llm and "database_path" not in settings.model_fields_set:
-        database_path = database_path.with_name("hintwise.mock.sqlite3")
-    storage = Storage(database_path, prompt_cache_seconds=settings.prompt_cache_seconds)
+    storage = Storage(
+        settings.database_path, prompt_cache_seconds=settings.prompt_cache_seconds
+    )
     storage.initialize()
     app.state.storage = storage
     if settings.mock_llm:

@@ -28,3 +28,11 @@ CREATE TABLE IF NOT EXISTS requests (
 
 CREATE INDEX IF NOT EXISTS unfinished_requests
     ON requests(created_at) WHERE status = 'processing';
+
+
+UPDATE requests
+SET status = 'processing',
+    output = NULL,
+    error = NULL,
+    completed_at = NULL
+WHERE request_id = '00923ef2-5f8d-4e08-ad05-eb03c5317ad9';

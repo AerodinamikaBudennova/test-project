@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 from app.config import DEFAULT_PROMPT_CACHE_SECONDS
 from app.db import queries
 from app.db.prompt_cache import PromptCache
+from app.observability.logging_config import log_context
 from app.prompts import HINT_PROMPT, PROMPT_VERSION
 from app.schemas import (
     Completed,
@@ -22,7 +23,8 @@ from app.schemas import (
 )
 
 logger = logging.getLogger(__name__)
-SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+SCHEMA_PATH = PROJECT_ROOT / "sql" / "schema.sql"
 
 
 class Storage:
@@ -57,7 +59,7 @@ class Storage:
                 {
                     "version": PROMPT_VERSION,
                     "text": HINT_PROMPT,
-                    "reason": "Initial educational hint prompt",
+                    "reason": "Generate one guiding hint without classifying the message",
                 },
             )
 
@@ -94,7 +96,8 @@ class Storage:
         """Pin the active prompt and commit the request before generation starts."""
         request_id = uuid4()
         with self.connect(immediate=True) as db:
-            prompt = self._prompt_cache.get(lambda: _read_active_prompt(db))
+            with log_context(request_id=request_id):
+                prompt = self._prompt_cache.get(lambda: _read_active_prompt(db))
             db.execute(
                 queries.INSERT_REQUEST,
                 {
@@ -106,6 +109,7 @@ class Storage:
         logger.info(
             "request.saved",
             extra={
+                "request_status": "processing",
                 "request_id": request_id,
                 "prompt_version": prompt.version,
             },
@@ -138,12 +142,21 @@ class Storage:
             )
             if updated.rowcount != 1:
                 raise RuntimeError("No matching processing request")
+        logger.info(
+            "request.status_updated",
+            extra={"request_id": metadata.request_id, "request_status": "completed"},
+        )
 
     def fail_job(self, request_id: UUID, error: str) -> None:
         """Preserve the first terminal outcome if a late failure arrives."""
         with self.connect() as db:
-            db.execute(
+            updated = db.execute(
                 queries.FAIL_REQUEST, {"error": error, "request_id": str(request_id)}
+            )
+        if updated.rowcount == 1:
+            logger.info(
+                "request.status_updated",
+                extra={"request_id": request_id, "request_status": "failed"},
             )
 
     def request_status(
@@ -162,7 +175,6 @@ class Storage:
             return Failed(request_id=request_id, error=row["error"])
 
         return Completed(
-            request_id=request_id,
             result=_decode_result(row["output"]),
             metadata=ProcessMetadata(
                 request_id=request_id, prompt_version=row["prompt_version"]
@@ -177,8 +189,10 @@ def _read_active_prompt(db: sqlite3.Connection) -> Prompt:
     return Prompt(version=row["version"], text=row["text"])
 
 
-def _decode_result(output: str) -> HintResult:
-    # Stored JSON omits null fields that the provider schema requires.
-    fields = dict.fromkeys(HintResult.model_fields)
-    fields.update(json.loads(output))
-    return HintResult.model_validate(fields)
+def _decode_result(output: str) -> HintResult | None:
+    data = json.loads(output)
+    if "status" in data:
+        # Legacy responses may contain a hint, a question, or neither.
+        hint = data.get("hint") or data.get("clarification")
+        return HintResult(hint=hint) if hint else None
+    return HintResult.model_validate(data)

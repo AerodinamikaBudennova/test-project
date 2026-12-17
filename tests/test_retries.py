@@ -46,13 +46,7 @@ def retry_setup(tmp_path, monkeypatch):
 
 
 def success():
-    output = dict(
-        status="unsupported",
-        topic=None,
-        hint=None,
-        key_concept=None,
-        clarification=None,
-    )
+    output = dict(hint="Isolate the variable.")
     return httpx.Response(
         200,
         json={

@@ -1,0 +1,72 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/process",
+    "headers": {
+      "X-Correlation-ID": "demo-07-slow-response",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "message": "How do I find the slope of the line through (2, 3) and (5, 9)?"
+    }
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "location": "/requests/5bca868a-3b46-439f-93f4-e6c3e25f8924",
+      "retry-after": "3",
+      "x-correlation-id": "demo-07-slow-response"
+    },
+    "body": {
+      "request_id": "5bca868a-3b46-439f-93f4-e6c3e25f8924",
+      "status": "processing"
+    }
+  },
+  "polls": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/requests/5bca868a-3b46-439f-93f4-e6c3e25f8924",
+        "headers": {
+          "X-Correlation-ID": "demo-07-slow-response"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "retry-after": "3",
+          "x-correlation-id": "demo-07-slow-response"
+        },
+        "body": {
+          "request_id": "5bca868a-3b46-439f-93f4-e6c3e25f8924",
+          "status": "processing"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/requests/5bca868a-3b46-439f-93f4-e6c3e25f8924",
+        "headers": {
+          "X-Correlation-ID": "demo-07-slow-response"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "x-correlation-id": "demo-07-slow-response"
+        },
+        "body": {
+          "result": {
+            "hint": "Compare the change in the y-coordinates with the change in the x-coordinates. Which change belongs in the numerator?"
+          },
+          "metadata": {
+            "prompt_version": 2,
+            "request_id": "5bca868a-3b46-439f-93f4-e6c3e25f8924"
+          },
+          "status": "completed"
+        }
+      }
+    }
+  ]
+}

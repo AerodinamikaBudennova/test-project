@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/process",
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Correlation-ID": "demo-04-empty-input"
+    },
+    "body": {
+      "message": ""
+    }
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "x-correlation-id": "demo-04-empty-input"
+    },
+    "body": {
+      "detail": "Message cannot be empty."
+    }
+  }
+}

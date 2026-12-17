@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from app.api.exception_handlers import request_error
 from app.exceptions import GenerationError, GenerationTimeout
 from app.observability.metrics import REGISTRY
 from app.schemas import Completed, Failed, Processing, ProcessRequest, ProcessResponse
@@ -34,28 +35,30 @@ def process(
 ) -> ProcessResponse | Response:
     if service is None:
         raise HTTPException(503, "Hint generation is not configured.")
+
+    def remember_job(request_id: UUID) -> None:
+        request.state.job_id = request_id
+
     try:
-        result = service.generate_hint(payload.message)
-        request.state.job_id = (
-            result.request_id
-            if isinstance(result, Processing)
-            else result.metadata.request_id
-        )
-        if isinstance(result, Processing):
+        result = service.generate_hint(payload.message, on_saved=remember_job)
+    except GenerationTimeout:
+        return request_error(request, 504, "Hint generation timed out.")
+    except GenerationError:
+        return request_error(request, 502, "Could not obtain a valid hint response.")
+
+    match result:
+        case Processing(request_id=request_id):
             return Response(
                 content=result.model_dump_json(),
                 status_code=202,
                 media_type="application/json",
                 headers={
-                    "Location": f"/requests/{result.request_id}",
+                    "Location": f"/requests/{request_id}",
                     "Retry-After": "3",
                 },
             )
-        return result
-    except GenerationTimeout as exc:
-        raise HTTPException(504, "Hint generation timed out.") from exc
-    except GenerationError as exc:
-        raise HTTPException(502, "Could not obtain a valid hint response.") from exc
+        case ProcessResponse():
+            return result
 
 
 @router.get("/requests/{request_id}", response_model_exclude_none=True)

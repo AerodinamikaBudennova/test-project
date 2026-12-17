@@ -7,7 +7,7 @@ import pytest
 from app.config import Settings
 from app.db.storage import Storage
 from app.llm.client import LLMClient
-from app.prompts import HINT_PROMPT
+from app.prompts import HINT_PROMPT, PROMPT_VERSION
 from app.schemas import HintResult
 from app.services import HintService
 
@@ -17,13 +17,7 @@ def service(tmp_path):
     storage = Storage(tmp_path / "test.sqlite3")
     storage.initialize()
     client = Mock(spec=LLMClient)
-    client.generate.return_value = HintResult(
-        status="unsupported",
-        topic=None,
-        hint=None,
-        key_concept=None,
-        clarification=None,
-    )
+    client.generate.return_value = HintResult(hint="Isolate the variable.")
     with ThreadPoolExecutor() as workers:
         yield HintService(client, storage, workers, Settings(_env_file=None))
 
@@ -40,9 +34,11 @@ def test_generate_hint(service):
     with service.storage.connect() as db:
         row = db.execute("SELECT * FROM requests").fetchone()
         assert row["input"] == message
-        assert json.loads(row["output"]) == {"status": "unsupported"}
+        assert json.loads(row["output"]) == {"hint": "Isolate the variable."}
         assert row["request_id"] == str(response.metadata.request_id)
-        assert row["prompt_version"] == response.metadata.prompt_version == 1
+        assert (
+            row["prompt_version"] == response.metadata.prompt_version == PROMPT_VERSION
+        )
 
 
 def test_prompt_change_during_generation(service):
@@ -53,11 +49,11 @@ def test_prompt_change_during_generation(service):
 
     service.llm_client.generate.side_effect = promote
     inflight = service.generate_hint("one")
-    assert inflight.metadata.prompt_version == 1
+    assert inflight.metadata.prompt_version == PROMPT_VERSION
     service.llm_client.generate.side_effect = None
     service.storage.initialize()
     latest = service.generate_hint("two")
-    assert latest.metadata.prompt_version == 2
+    assert latest.metadata.prompt_version == PROMPT_VERSION + 1
     assert (
         service.llm_client.generate.call_args.kwargs["system_prompt"]
         == "Ask one question."

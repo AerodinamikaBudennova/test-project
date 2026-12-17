@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from app.db.storage import Storage
 from app.exceptions import GenerationError
 from app.llm.client import LLMClient
+from app.prompts import PROMPT_VERSION
 from app.schemas import HintResult
 from main import app
 
@@ -46,13 +47,7 @@ def test_slow_call_continues_after_five_seconds(storage, monkeypatch, capsys):
         assert job.prompt.text == kwargs["system_prompt"]
         observed.append(str(job.request_id))
         assert release.wait(12)
-        return HintResult(
-            status="unsupported",
-            topic=None,
-            hint=None,
-            key_concept=None,
-            clarification=None,
-        )
+        return HintResult(hint="Isolate the variable.")
 
     generate = Mock(side_effect=delayed)
     monkeypatch.setattr(LLMClient, "generate", generate)
@@ -78,8 +73,11 @@ def test_slow_call_continues_after_five_seconds(storage, monkeypatch, capsys):
             release.set()
         result = poll(api, location)
         assert result["status"] == "completed"
-        assert result["metadata"] == {"request_id": request_id, "prompt_version": 1}
-        assert result["result"] == {"status": "unsupported"}
+        assert result["metadata"] == {
+            "request_id": request_id,
+            "prompt_version": PROMPT_VERSION,
+        }
+        assert result["result"] == {"hint": "Isolate the variable."}
         assert api.get(location).json() == result
         generate.assert_called_once()
         assert storage.unfinished_jobs() == []

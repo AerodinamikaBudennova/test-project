@@ -1,8 +1,7 @@
-from enum import StrEnum
-from typing import Literal, NamedTuple, Self
+from typing import Literal, NamedTuple
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Prompt(NamedTuple):
@@ -10,39 +9,14 @@ class Prompt(NamedTuple):
     text: str
 
 
-class HintStatus(StrEnum):
-    GENERATED = "generated"
-    INSUFFICIENT_CONTEXT = "insufficient_context"
-    UNSUPPORTED = "unsupported"
-
-
 class ProcessRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
+    message: str = Field(min_length=1, max_length=4000, pattern=r"\S")
 
 
 class HintResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    status: HintStatus
-    topic: str | None
-    hint: str | None
-    key_concept: str | None
-    clarification: str | None
-
-    @model_validator(mode="after")
-    def validate_result(self) -> Self:
-        if self.status == HintStatus.GENERATED:
-            if not all(
-                value and value.strip()
-                for value in (self.topic, self.hint, self.key_concept)
-            ):
-                raise ValueError(
-                    "Generated hints require a topic, hint and key concept."
-                )
-        elif self.status == HintStatus.INSUFFICIENT_CONTEXT:
-            if not self.clarification or not self.clarification.strip():
-                raise ValueError("Missing clarification.")
-        return self
+    hint: str = Field(min_length=1)
 
 
 class ProcessMetadata(BaseModel):
@@ -55,8 +29,10 @@ class ProcessResponse(BaseModel):
     metadata: ProcessMetadata
 
 
-class Completed(ProcessResponse):
-    request_id: UUID
+class Completed(BaseModel):
+    # Older completed requests may have produced no hint.
+    result: HintResult | None
+    metadata: ProcessMetadata
     status: Literal["completed"] = "completed"
 
 

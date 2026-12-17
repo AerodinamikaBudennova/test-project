@@ -1,7 +1,9 @@
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from random import uniform
 from time import monotonic, sleep
+from uuid import UUID
 
 from app.config import Settings
 from app.db.storage import Storage
@@ -37,11 +39,16 @@ class HintService:
         self.workers = workers
         self.settings = settings
 
-    def generate_hint(self, message: str) -> ProcessResponse | Processing:
+    def generate_hint(
+        self, message: str, *, on_saved: Callable[[UUID], None] | None = None
+    ) -> ProcessResponse | Processing:
         started = monotonic()
         trace_id = current_correlation_id() or correlation_id()
         with log_context(correlation_id=trace_id):
+            logger.info("generation.started")
             job = self.storage.create_job(message)
+            if on_saved is not None:
+                on_saved(job.request_id)
             future = self.workers.submit(
                 self._generate_and_update_result, job, started, trace_id
             )
@@ -68,9 +75,7 @@ class HintService:
             try:
                 response = self._run_job(job)
                 outcome = "completed"
-                HINT_RESULTS.labels(
-                    response.result.status.value, job.prompt.version
-                ).inc()
+                HINT_RESULTS.labels(job.prompt.version).inc()
                 return response
             finally:
                 PROCESSING_DURATION.labels(outcome).observe(monotonic() - started)
@@ -78,12 +83,13 @@ class HintService:
     def _run_job(self, job: HintJob) -> ProcessResponse:
         try:
             result = self._generate_with_retry(job)
+            #sleep(10)  # Local demo only. Delay saving the result past the first poll.
             metadata = ProcessMetadata(
                 request_id=job.request_id, prompt_version=job.prompt.version
             )
             response = ProcessResponse(result=result, metadata=metadata)
             self.storage.complete_job(response)
-            logger.info("generation.completed", extra={"hint_status": result.status})
+            logger.info("generation.completed")
             return response
         except Exception as exc:
             logger.error("generation.failed", extra={"error_type": type(exc).__name__})
@@ -108,6 +114,9 @@ class HintService:
                 if attempt > 1:
                     LLM_RETRIES.inc()
                 with log_context(attempt=attempt):
+                    # Local demos only. Uncomment one line to simulate provider failures.
+                    #if attempt == 1: raise TransientGenerationError("Demo 503")
+                    #raise TransientGenerationError("Demo 503")
                     result = self.llm_client.generate(
                         system_prompt=job.prompt.text,
                         user_message=job.message,

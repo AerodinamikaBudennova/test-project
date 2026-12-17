@@ -1,21 +1,32 @@
+# For a 202 demo, uncomment sleep(10) in app/services.py and reload the server.
+# For a retry demo, uncomment "if attempt == 1" in app/services.py and reload.
 POST http://127.0.0.1:8000/process
 Content-Type: application/json
 X-Correlation-ID: {{$uuid}}
 
 {
-  "message": "Solve the equation 2x + 5 = 15."
+  "message": "5+5?"
 }
 
 > {%
     client.global.clear("request_id");
     client.global.set("correlation_id", response.headers.valueOf("X-Correlation-ID"));
-    if (response.status === 200 || response.status === 202) {
-        const id = response.status === 202 ? response.body.request_id : response.body.metadata.request_id;
+    const id = response.body.request_id || response.body.metadata?.request_id;
+    if (id) {
         client.global.set("request_id", id);
     }
 %}
 
 ### Check progress or retrieve the saved result
-GET http://127.0.0.1:8000/requests/{{request_id}}
+GET http://127.0.0.1:8000/requests/00923ef2-5f8d-4e08-ad05-eb03c5317ad9
 Accept: application/json
 X-Correlation-ID: {{correlation_id}}
+
+### Empty message - expect 422
+POST http://127.0.0.1:8000/process
+Content-Type: application/json
+X-Correlation-ID: {{$uuid}}
+
+{
+  "message": ""
+}

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/process",
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Correlation-ID": "demo-03-geometry"
+    },
+    "body": {
+      "message": "How do I find the area of a triangle with a base of 8 cm and a height of 5 cm?"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "x-correlation-id": "demo-03-geometry"
+    },
+    "body": {
+      "result": {
+        "hint": "Imagine joining two identical triangles to form a parallelogram. How does the area of one triangle compare with the whole shape?"
+      },
+      "metadata": {
+        "prompt_version": 2,
+        "request_id": "07fc752d-a692-494b-8048-ef7f0593ad1c"
+      }
+    }
+  }
+}

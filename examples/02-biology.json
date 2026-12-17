@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/process",
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Correlation-ID": "demo-02-biology"
+    },
+    "body": {
+      "message": "Why does a plant kept in the dark grow poorly?"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "x-correlation-id": "demo-02-biology"
+    },
+    "body": {
+      "result": {
+        "hint": "Which step in making sugars depends on the light absorbed by the leaves?"
+      },
+      "metadata": {
+        "prompt_version": 2,
+        "request_id": "008007e1-efb8-4e2a-9fe2-1ce14ee80fb2"
+      }
+    }
+  }
+}

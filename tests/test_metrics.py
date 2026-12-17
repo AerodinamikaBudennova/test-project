@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from prometheus_client.parser import text_string_to_metric_families
 
+from app.prompts import PROMPT_VERSION
 from main import app
 
 
@@ -43,13 +44,7 @@ def test_retry_and_poll_metrics(api, monkeypatch):
     replies = iter([503, 200])
 
     def reply(url, **kwargs):
-        result = dict(
-            status="unsupported",
-            topic=None,
-            hint=None,
-            key_concept=None,
-            clarification=None,
-        )
+        result = dict(hint="Isolate the variable.")
         return httpx.Response(
             next(replies),
             request=httpx.Request("POST", url),
@@ -101,7 +96,7 @@ def test_retry_and_poll_metrics(api, monkeypatch):
     assert delta("llm_retries_total") == 1
     assert delta("llm_requests_total", model="metrics-test", outcome="error") == 1
     assert delta("llm_requests_total", model="metrics-test", outcome="success") == 1
-    assert delta("hint_results_total", status="unsupported", prompt_version="1") == 1
+    assert delta("hint_results_total", prompt_version=str(PROMPT_VERSION)) == 1
     assert delta("hint_processing_duration_seconds_count", outcome="completed") == 1
     assert delta("llm_tokens_total", model="metrics-test", type="input") == 42
     assert delta("llm_tokens_total", model="metrics-test", type="output") == 12

@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     database_path: Path = Path("hintwise.sqlite3")
     prompt_cache_seconds: int = Field(default=DEFAULT_PROMPT_CACHE_SECONDS, ge=0)
+    mock_llm: bool = False
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = ""
     request_timeout: float = Field(default=30, gt=0, allow_inf_nan=False)

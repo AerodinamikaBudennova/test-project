@@ -1,26 +1,34 @@
+import logging
 from collections.abc import Callable
 from threading import Lock
 from time import monotonic
 
+from cachetools import TTLCache
+
 from app.schemas import Prompt
+
+logger = logging.getLogger(__name__)
 
 
 class PromptCache:
-    """Keep one active prompt per storage instance."""
+    """Share one active prompt across concurrent requests to the same storage."""
 
     def __init__(self, ttl_seconds: int):
-        self._ttl_seconds = ttl_seconds
+        self._cache = TTLCache(maxsize=1, ttl=ttl_seconds, timer=monotonic)
         self._lock = Lock()
-        self._prompt: Prompt | None = None
-        self._expires_at = 0.0
 
     def get(self, load: Callable[[], Prompt]) -> Prompt:
         with self._lock:
-            if self._prompt is None or monotonic() >= self._expires_at:
-                self._prompt = load()
-                self._expires_at = monotonic() + self._ttl_seconds
-            return self._prompt
+            prompt = self._cache.get("active")
+            if prompt is None:
+                prompt = load()
+                fields = {"prompt_version": prompt.version}
+                logger.info("prompt.loaded_from_db", extra=fields)
+                if self._cache.ttl > 0:
+                    self._cache["active"] = prompt
+                    logger.info("prompt.cached", extra=fields)
+            return prompt
 
     def invalidate(self) -> None:
         with self._lock:
-            self._prompt = None
+            self._cache.clear()

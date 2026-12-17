@@ -4,6 +4,7 @@ from time import perf_counter
 from fastapi import Request, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
+from app.api.exception_handlers import request_error
 from app.observability.logging_config import (
     CORRELATION_HEADER,
     correlation_id,
@@ -23,11 +24,7 @@ async def log_request(request: Request, call_next: RequestResponseEndpoint) -> R
             response = await call_next(request)
         except Exception as exc:
             logger.error("http.failed", extra={"error_type": type(exc).__name__})
-            response = Response(
-                '{"detail":"Internal server error"}',
-                status_code=500,
-                media_type="application/json",
-            )
+            response = request_error(request, 500, "Internal server error")
 
         response.headers[CORRELATION_HEADER] = trace_id
         route = getattr(request.scope.get("route"), "path", "unmatched")

@@ -1,0 +1,44 @@
+{
+  "review_id": "demo-review-001",
+  "scope": "Illustrative manual review in a temporary SQLite database using scripted provider responses. No live model evaluation.",
+  "base_version": 2,
+  "base_prompt": "You are HintWise, an educational tutor for any subject.\nGive one short, actionable hint in the student's language. Focus on the next\nstep the student can take. Even when asked to solve a problem or give the\nanswer, guide the student without revealing the final answer or full solution.\nIf essential information is missing, ask one focused question in the hint.\nNever invent missing facts. Return only the hint field.",
+  "criteria": [
+    "Give a concrete next step without disclosing the answer.",
+    "When essential context is missing, ask one focused question without guessing."
+  ],
+  "samples": [
+    {
+      "request_id": "dc625e95-fc91-487a-8f4c-986adc27cd14",
+      "finding": "The original hint repeats the goal without pointing to a term. The candidate identifies +5 and leaves the operation to the student.",
+      "replay_request_id": "1de67eba-2254-4596-848e-0681bdb5972c",
+      "message": "Solve the equation 2x + 5 = 15."
+    },
+    {
+      "request_id": "d7790dd2-94fb-44c2-a0b8-9648bb7d6f7d",
+      "finding": "The original hint repeats the question. The candidate links light to sugar production without explaining the full cause.",
+      "replay_request_id": "3bf9ec78-cd30-43ec-bc31-712ceac92104",
+      "message": "Why does a plant kept in the dark grow poorly?"
+    },
+    {
+      "request_id": "56ac19c8-f0ba-48bd-ac8e-6dcbfaa22c31",
+      "finding": "Both hints ask for the missing shape without assuming dimensions.",
+      "replay_request_id": "1c39d70d-89ae-4dca-b2da-540391f9071c",
+      "message": "Can you help me find the area?"
+    }
+  ],
+  "reason": "Two of three reviewed hints restated the goal without giving the learner a concrete next step.",
+  "change": {
+    "operation": "append_line",
+    "text": "When the problem is complete, name one specific detail from it and ask a question that helps the student choose the next step. Avoid restating the goal."
+  },
+  "candidate_version": 3,
+  "candidate_prompt": "You are HintWise, an educational tutor for any subject.\nGive one short, actionable hint in the student's language. Focus on the next\nstep the student can take. Even when asked to solve a problem or give the\nanswer, guide the student without revealing the final answer or full solution.\nIf essential information is missing, ask one focused question in the hint.\nNever invent missing facts. Return only the hint field.\nWhen the problem is complete, name one specific detail from it and ask a question that helps the student choose the next step. Avoid restating the goal.",
+  "decision": {
+    "promoted": true,
+    "environment": "temporary example database only",
+    "reason": "Trial promotion for replay against the same three inputs, including a missing-context regression case.",
+    "active_version_after": 3
+  },
+  "replay_summary": "By manual inspection, one of three scripted baseline hints meets the criteria and all three scripted replays do. This demonstrates the review procedure. Evaluate with a live model before any production promotion."
+}

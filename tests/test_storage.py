@@ -37,10 +37,15 @@ def test_one_active_prompt(store):
     assert store.active_prompt().version == version
 
 
-def test_failed_job_is_terminal(store):
+def test_failed_job_is_terminal(store, caplog):
+    caplog.set_level("INFO", logger="app.db.storage")
     job = store.create_job("Help")
     store.fail_job(job.request_id, "timeout")
     store.fail_job(job.request_id, "second failure")
+    assert [r.request_status for r in caplog.records if r.name == "app.db.storage"] == [
+        "processing",
+        "failed",
+    ]
     assert store.request_status(job.request_id).error == "timeout"
     assert not store.unfinished_jobs()
     with store.connect() as db:
@@ -80,13 +85,7 @@ def test_completed_job_cannot_be_overwritten(store):
     metadata = ProcessMetadata(
         request_id=job.request_id, prompt_version=job.prompt.version
     )
-    result = HintResult(
-        status="unsupported",
-        topic=None,
-        hint=None,
-        key_concept=None,
-        clarification=None,
-    )
+    result = HintResult(hint="Isolate the variable.")
     response = ProcessResponse(metadata=metadata, result=result)
     store.complete_job(response)
     store.fail_job(job.request_id, "late error")
@@ -97,18 +96,28 @@ def test_completed_job_cannot_be_overwritten(store):
     assert saved.metadata == metadata
 
 
-def test_prompt_cache_expires_after_fifteen_minutes(store, monkeypatch):
+def test_prompt_cache_expires_after_fifteen_minutes(tmp_path, monkeypatch):
+    now = 10
+    monkeypatch.setattr("app.db.prompt_cache.monotonic", lambda: now)
+    store = Storage(tmp_path / "test.sqlite3")
+    store.initialize()
     with patch("app.db.storage._read_active_prompt", wraps=_read_active_prompt) as read:
-        monkeypatch.setattr("app.db.prompt_cache.monotonic", lambda: 10)
         first = store.create_job("First")
-        monkeypatch.setattr("app.db.prompt_cache.monotonic", lambda: 909)
+        now = 909
         assert store.active_prompt() == first.prompt
         assert store.create_job("Second").prompt == first.prompt
         assert read.call_count == 1
 
-        monkeypatch.setattr("app.db.prompt_cache.monotonic", lambda: 910)
+        now = 910
         assert store.create_job("Third").prompt == first.prompt
         assert read.call_count == 2
+
+
+def test_prompt_logs_only_on_cache_miss(store, caplog):
+    caplog.set_level("INFO", logger="app.db.prompt_cache")
+    store.active_prompt()
+    store.active_prompt()
+    assert caplog.messages == ["prompt.loaded_from_db", "prompt.cached"]
 
 
 def test_concurrent_prompt_reads_share_one_lookup(store):

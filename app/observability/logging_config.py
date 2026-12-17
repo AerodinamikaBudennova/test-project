@@ -17,6 +17,7 @@ _context: ContextVar[dict] = ContextVar("log_context", default={})
 _FIELDS = (
     "correlation_id",
     "request_id",
+    "request_status",
     "provider_request_id",
     "prompt_version",
     "method",
@@ -27,7 +28,6 @@ _FIELDS = (
     "delay_seconds",
     "error_type",
     "error_count",
-    "hint_status",
 )
 
 
@@ -61,7 +61,6 @@ class JsonFormatter(logging.Formatter):
             "service": "hintwise",
             "level": record.levelname,
             "logger": record.name,
-            "event": record.getMessage(),
         }
         fields = {**_context.get(), **record.__dict__}
         data.update(
@@ -70,6 +69,7 @@ class JsonFormatter(logging.Formatter):
         # Standalone operations can run without HTTP middleware.
         if not data.get("correlation_id"):
             data["correlation_id"] = str(data.get("request_id") or uuid4())
+        data["event"] = record.getMessage()
         return json.dumps(data, default=str)
 
 

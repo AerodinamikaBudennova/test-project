@@ -26,17 +26,13 @@ def events(capsys):
     output = capsys.readouterr().out
     for private in ["secret-key", "private-student", "private-query", HINT_PROMPT[:20]]:
         assert private not in output
-    return [json.loads(line) for line in output.splitlines()]
+    records = [json.loads(line) for line in output.splitlines()]
+    assert all(next(reversed(record)) == "event" for record in records)
+    return records
 
 
 def success(request):
-    hint = dict(
-        status="unsupported",
-        topic=None,
-        hint=None,
-        key_concept=None,
-        clarification=None,
-    )
+    hint = dict(hint="Isolate the variable.")
     return httpx.Response(
         200,
         headers={"x-request-id": "provider-1"},
@@ -70,20 +66,29 @@ def test_trace_through_retry_and_poll(database, monkeypatch, capsys):
         assert api.get(f"/requests/{job}", headers=headers).status_code == 200
     assert sent == ["client-123", "client-123"]
     records = events(capsys)
-    assert all(
-        r["correlation_id"] == "client-123" and r["request_id"] == job for r in records
-    )
+    assert all(r["correlation_id"] == "client-123" for r in records)
+    assert all(r["request_id"] == job for r in records[1:])
     assert [r["event"] for r in records] == [
+        "generation.started",
+        "prompt.loaded_from_db",
+        "prompt.cached",
         "request.saved",
         "provider.http_error",
         "generation.retry",
         "provider.completed",
+        "request.status_updated",
         "generation.completed",
         "http.response",
         "http.response",
     ]
-    assert records[3]["provider_request_id"] == "provider-1"
-    assert records[3]["attempt"] == 2
+    by_event = {r["event"]: r for r in records}
+    version = response.json()["metadata"]["prompt_version"]
+    assert by_event["prompt.loaded_from_db"]["prompt_version"] == version
+    assert by_event["prompt.cached"]["prompt_version"] == version
+    assert by_event["request.saved"]["request_status"] == "processing"
+    assert by_event["request.status_updated"]["request_status"] == "completed"
+    assert by_event["provider.completed"]["provider_request_id"] == "provider-1"
+    assert by_event["provider.completed"]["attempt"] == 2
     assert records[-1]["path"] == "/requests/{request_id}"
 
 
@@ -148,6 +153,10 @@ def test_concurrent_provider_calls_keep_separate_ids(database, monkeypatch, caps
             traces = dict(pool.map(send, range(12)))
     assert len(traces) == 12
     for record in events(capsys):
+        if record["event"] == "generation.started":
+            # The request ID is allocated after this event.
+            assert record["correlation_id"] in traces.values()
+            continue
         assert record["correlation_id"] == traces[record["request_id"]]
 
 
@@ -164,6 +173,9 @@ def test_error_response_keeps_generated_id(database, monkeypatch, capsys, error,
     UUID(trace)
     records = events(capsys)
     assert all(r["correlation_id"] == trace for r in records)
+    updates = [r for r in records if r["event"] == "request.status_updated"]
+    assert [r["request_status"] for r in updates] == ["failed"]
+    assert response.json()["request_id"] == updates[0]["request_id"]
     assert records[-1]["status_code"] == code
 
 

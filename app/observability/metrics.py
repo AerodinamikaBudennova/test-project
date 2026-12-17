@@ -30,8 +30,8 @@ LLM_RETRIES = Counter(
 )
 HINT_RESULTS = Counter(
     "hint_results_total",
-    "Validated results persisted by business status and prompt version.",
-    ("status", "prompt_version"),
+    "Validated results persisted by prompt version.",
+    ("prompt_version",),
     registry=REGISTRY,
 )
 LLM_TOKENS = Counter(
